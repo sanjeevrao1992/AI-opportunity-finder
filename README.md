@@ -1,4 +1,4 @@
-# Assistant: Job Search — n8n Workflow
+# AI opportunity finder — n8n Workflow
 
 An AI-powered job search automation agent built in n8n. It fetches new job listings daily, scores them against your criteria, and auto-generates tailored CVs and cover letters — all saved to Google Drive.
 
