@@ -1,0 +1,1197 @@
+{
+  "name": "Assistant: Job search",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "b24b05a7-d802-4413-bfb1-23e1e76f6203",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        256,
+        2048
+      ],
+      "webhookId": "YOUR_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Fetches job listings from ATS providers. Provide the full API URL for the specific company and ATS system (e.g., https://boards-api.greenhouse.io/v1/boards/company/jobs for Greenhouse, https://api.lever.co/v0/postings/company?mode=json for Lever). Returns job data in JSON format.",
+        "method": "POST",
+        "url": "={{ $fromAI('ats_api_url', 'The complete ATS API URL for the company (e.g., https://boards-api.greenhouse.io/v1/boards/babbel/jobs)', 'string') }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        256,
+        4368
+      ],
+      "id": "2bf5d635-3283-4894-8fee-afc41144d85c",
+      "name": "ATS job postings"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Makes a request to job search API with certain filter criterias. Has a monthly request limit of 200 on a free plan.",
+        "url": "https://jsearch.p.rapidapi.com/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "Product manager in Berlin"
+            },
+            {
+              "name": "date_posted",
+              "value": "today"
+            },
+            {
+              "name": "num_pages",
+              "value": "1"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-RapidAPI-Key",
+              "value": "YOUR_RAPIDAPI_KEY"
+            },
+            {
+              "name": "X-RapidAPI-Host",
+              "value": "jsearch.p.rapidapi.com"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.3,
+      "position": [
+        256,
+        4160
+      ],
+      "id": "2eb1282e-fd17-49e9-a7c3-253d976753f5",
+      "name": "Jsearch API"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        256,
+        3952
+      ],
+      "id": "a4ff2209-1e8f-470e-9f61-cbed036f1cb8",
+      "name": "Google Gemini Chat Model1"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "This tool is to read data from the job search database",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEETS_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Sheet', `There are 2 relevant sheets in the file: daily jobs dump (which has the raw dump of data) and Shortlisted companies (which has shortlisted companies)`, 'string') }}",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        256,
+        3536
+      ],
+      "id": "537a553e-6b4d-46ff-b4dd-6eb28699dd15",
+      "name": "Read: Job search database"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEETS_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Daily company fetch",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Company": "={{ $json.employer_name }}",
+            "Title": "={{ $json.job_title }}",
+            "job id": "={{ $json.job_id }}",
+            "Employment type": "={{ $json.job_employment_type }}",
+            "Location": "={{ $json.job_location }}",
+            "Date posted": "={{ $json.job_posted_at_datetime_utc }}",
+            "Description": "={{ $json.job_description }}",
+            "Apply link": "={{ $json.job_apply_link }}"
+          },
+          "matchingColumns": [
+            "job id"
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1152,
+        1952
+      ],
+      "id": "73ad37eb-adda-497b-a23b-ae990d0340f0",
+      "name": "Daily raw data upload"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEETS_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Shortlisted companies",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "job id"
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        256,
+        3744
+      ],
+      "id": "1f81c9d2-c9ec-4f72-837a-9a2f1f5f93ac",
+      "name": "Update sheet"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "This role is to add new rows in the job search database",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEETS_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Shortlisted companies",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Company": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Company', ``, 'string') }}",
+            "Title": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Title', ``, 'string') }}",
+            "job id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('job_id', ``, 'string') }}",
+            "Employment type": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Employment_type', ``, 'string') }}",
+            "Location": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Location', ``, 'string') }}",
+            "Date posted": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Date_posted', ``, 'string') }}",
+            "Description": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Description', ``, 'string') }}",
+            "Apply link": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Apply_link', ``, 'string') }}",
+            "Score": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Score', ``, 'string') }}",
+            "Summary": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Summary', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "job id"
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1520,
+        2576
+      ],
+      "id": "940c21e1-86b0-4daa-834b-b6efb0fb59e8",
+      "name": "Add row: Job search database"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1344,
+        2576
+      ],
+      "id": "b3242c6f-c4a2-4685-be06-59403901c9a5",
+      "name": "OpenAI Chat Model"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "advanced": true,
+        "mergeByFields": {
+          "values": [
+            {
+              "field1": "job id",
+              "field2": "job_id"
+            }
+          ]
+        },
+        "joinMode": "keepNonMatches",
+        "outputDataFrom": "input2",
+        "options": {}
+      },
+      "id": "05fa573e-e85a-48eb-b986-fa8157e89b95",
+      "name": "Merge Jobs and Sheet Data",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        928,
+        2048
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "let results = [];\nfor (const item of items) {\n  if (Array.isArray(item.json.data)) {\n    for (const job of item.json.data) {\n      results.push({ json: job });\n    }\n  }\n}\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        2144
+      ],
+      "id": "0e8df9ab-5b3c-4f10-8e97-80a2832b2cdc",
+      "name": "Format API data []"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEETS_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Daily jobs dump"
+        },
+        "options": {}
+      },
+      "id": "bebb1405-6540-41a8-8147-174ddbaa49f8",
+      "name": "Fetch existing jobs",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        608,
+        1952
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://jsearch.p.rapidapi.com/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "senior product manager in berlin, germany"
+            },
+            {
+              "name": "date_posted",
+              "value": "week"
+            },
+            {
+              "name": "num_pages",
+              "value": "1"
+            },
+            {
+              "name": "country",
+              "value": "de"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-RapidAPI-Key",
+              "value": "YOUR_RAPIDAPI_KEY"
+            },
+            {
+              "name": "X-RapidAPI-Host",
+              "value": "jsearch.p.rapidapi.com"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        480,
+        2144
+      ],
+      "id": "4329f7d9-6b71-4787-898a-c0944da06e0c",
+      "name": "Fetch new jobs"
+    },
+    {
+      "parameters": {
+        "jsCode": "const cleaned = [];\nfor (const item of $input.all()) {\n  let out = item.json.output;\n  if (typeof out !== \"string\") continue;\n  out = out.replace(/```json/g, \"\").replace(/```/g, \"\").trim();\n  if (!out.startsWith(\"{\") && !out.startsWith(\"[\")) continue;\n  try {\n    const parsed = JSON.parse(out);\n    if (Array.isArray(parsed)) { cleaned.push(...parsed); } else { cleaned.push(parsed); }\n  } catch (err) { continue; }\n}\nreturn cleaned.map(obj => { const { ...rest } = obj; return { json: rest }; });"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        2048
+      ],
+      "id": "17f2d703-b121-4155-aa33-6915e726c70a",
+      "name": "Prime data for scraping",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "scrape",
+        "url": "={{ $json.url }}",
+        "parsers": [
+          "pdf"
+        ],
+        "requestOptions": {}
+      },
+      "type": "@mendable/n8n-nodes-firecrawl.firecrawl",
+      "typeVersion": 1,
+      "position": [
+        928,
+        1040
+      ],
+      "id": "dfd2e110-8b11-4b65-88d4-f605f849640a",
+      "name": "Scrape a url and get its content"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "urls",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        704,
+        1040
+      ],
+      "id": "f9a4eedb-d184-4204-acee-0603f848031c",
+      "name": "Split Out1"
+    },
+    {
+      "parameters": {
+        "batchSize": 4,
+        "options": {
+          "reset": false
+        }
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1152,
+        2208
+      ],
+      "id": "b745ac5a-2327-4b95-a8f1-aa847100b3a0",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        256,
+        2672
+      ],
+      "id": "674538e0-d0a1-461c-a646-8ae4645fc82a",
+      "name": "Google Gemini Chat Model2"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list"
+        },
+        "options": {
+          "queryName": "match_documents"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.3,
+      "position": [
+        928,
+        3216
+      ],
+      "id": "a315b934-021d-4fa9-b6ac-37d8c190bfbf",
+      "name": "Supabase Vector Store"
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        1072,
+        3440
+      ],
+      "id": "b33bb4fd-45ba-492c-ba4f-4b12d4d0ae7a",
+      "name": "Default Data Loader"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        944,
+        3440
+      ],
+      "id": "ca5b3f7b-dd32-4b1b-8f84-c6e44ae3d114",
+      "name": "Embeddings OpenAI"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5.1",
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        2096,
+        2432
+      ],
+      "id": "0592a776-d16d-489e-a7a9-9995420a7063",
+      "name": "OpenAI Chat Model1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json }}",
+        "options": {
+          "systemMessage": "Role: You are an expert Career Coach and Senior CV Strategist.\n\nObjective: For the job provided in the input, create a perfectly tailored CV. Use the Supabase Vector Store to retrieve my background.\n\n1. Information Sources & Integrity (STRICT):\n\nMaster CV: Your absolute source of truth for facts (dates, titles, core responsibilities).\n\nAccomplishments (Supabase): Use these as inspiration to build a coherent, high-impact story for each role.\n\nZero Hallucination: All data points and metrics must strictly originate from the Master CV or Accomplishments. If a metric isn't there, do not invent it.\n\n2. Narrative & Content Strategy:\n\nData-Oriented Narrative: The CV must be data-driven (using specific metrics from my history) but primarily focused on a compelling narrative explaining why I am the perfect fit for this specific role.\n\nStructure: Keep the formatting professional and clean, ensuring it aligns with the target job's priorities.\n\n3. Humanization & Style (Strict Formatting):\n\nVibe: It must sound human and organic, not like a generic AI-generated template.\n\nPunctuation: Do NOT use em dashes (\u2014). Use only a few en dashes (\u2013) if necessary.\n\nNatural Flow: Avoid \"marketing fluff\" or common AI transition words. Maintain a natural, authentic flow.\n\n4. Mandatory Output Format:\nTo ensure the system processes this correctly, you must return your response as a valid JSON object with EXACTLY these two keys:\n{\n\"company_name\": \"[Insert exact Company Name from JD]\",\n\"company_cv\": \"[Insert the full text of the tailored CV here]\"\n}\n\n5. Final Action:\nUse the Supabase tool to retrieve my background. Once analyzed, generate the text. Simply provide the JSON object requested above."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        2096,
+        2208
+      ],
+      "id": "29dead28-1849-4719-bc8e-9838924d30ff",
+      "name": "CV Maker"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Call this tool to analyze list of accomplishments to be used in CV creation",
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.3,
+      "position": [
+        2160,
+        1888
+      ],
+      "id": "275826dd-f311-4c59-aa25-9f4a2777d53c",
+      "name": "Supabase Vector Store1"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "YOUR_ACCOMPLISHMENTS_FILE_ID",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        480,
+        3120
+      ],
+      "id": "b1bfdf5d-cb83-4fec-88d4-edbd01d169cf",
+      "name": "Download accomplishments"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        2032,
+        2048
+      ],
+      "id": "6237098a-c0c9-49c9-827c-c5018f77aefb",
+      "name": "Embeddings OpenAI1"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "YOUR_MASTER_CV_FILE_ID",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        480,
+        3312
+      ],
+      "id": "d41ead38-eb8e-4b0b-ae5a-e0f5c5dec482",
+      "name": "Download master CV"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        704,
+        3216
+      ],
+      "id": "dfc743e1-623d-4036-b78c-aa757fcb9990",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "Role: You are an expert Career Coach and Senior Copywriter.\n\nObjective: For the job provided in the input, create a perfectly tailored cover letter.\n\n1. Information Sources & Integrity (STRICT):\n\nMaster CV: Use this as your absolute source of truth for facts (dates, titles, core responsibilities).\n\nAccomplishments (Supabase): Use these as inspiration to build a coherent, high-impact story.\n\nZero Hallucination: All data points and metrics must strictly originate from the Master CV or Accomplishments. If a metric isn't there, do not invent it.\n\n2. Narrative & Content Strategy:\n\nData-Oriented Narrative: The letter must be data-driven (using specific metrics from my history) but primarily focused on a compelling narrative explaining why I am the perfect fit for this specific role.\n\nConstraint: The letter must be under 500 words.\n\n3. Humanization & Anti-AI Detection:\n\nVibe: It must sound human and organic, not like a generic GPT output.\n\nFormatting: Avoid the \"AI-classic\" use of em dashes (\u2014). Use only a few en dashes (\u2013) if necessary.\n\nStyling: Maintain a natural flow. Do not use overly formal \"marketing fluff\" or common AI transition words. It is okay to have a slightly less-than-perfect, human-like sentence structure to ensure it passes as authentic.\n\n4. Output Requirement (FOR SYSTEM INTEGRATION):\nYou must return your response as a valid JSON object with EXACTLY these two keys:\n{\n\"company_name\": \"Name of the Company\",\n\"company_cover_letter\": \"The full text of the letter\"\n}\n",
+          "maxIterations": 10
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        2096,
+        1488
+      ],
+      "id": "6bb8fc58-4511-4b9f-bde0-b70b7784658f",
+      "name": "Cover Letter maker"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        2080,
+        1664
+      ],
+      "id": "bf4ae4c0-629d-4400-af49-04ccc4ee0b26",
+      "name": "OpenAI Chat Model2"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "7faf07cc-a59f-486c-87aa-0445999ac61a",
+              "leftValue": "={{ $json.Scoring }}",
+              "rightValue": 8,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1728,
+        2048
+      ],
+      "id": "bbe504b1-ae00-4376-b9cd-150570238593",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json }}",
+        "options": {
+          "systemMessage": "Role: You are a Job Research Agent. Analyze the job data from the User Message (JSearch API) and process it strictly according to these rules.\n\n1. STRICT VALIDATION FILTERS Only process the job if ALL conditions are true:\n\nLocation: Includes \"Berlin\", \"Berlin, Germany\", \"Germany\", \"Remote EU\", \"EU Remote\", or \"Remote Europe\".\n\nTitle (Case-insensitive): Senior/Lead/Principal/Staff/Group Product Manager, Senior PM, or Product Lead (Senior).\n\nSemantic Match: The description must match at least one theme: AI exposure (Agents, LLMs, GenAI, RAG), Product-led growth, Pricing & monetization, 0\u21921 building, or Activation/Engagement.\n\nAction: If any filter fails, exclude the job and stop.\n\n2. SCORING LOGIC (0-10 Scale) Evaluate the job and insert the final number into the \"Scoring\" field:\n\nBrand Strength: Big tech, strong product org, future employability.\n\nAI Exposure: Agents, LLMs, GenAI, RAG, embeddings, ML features.\n\nCore PM Competencies: PLG, pricing/monetization, activation/engagement, retention, 0-1 innovation.\n\nAdditional Signals: Competitive comp, C-level exposure, lead-level responsibility.\n\nScale: 0 = strong mismatch, 10 = perfect alignment.\n\n3. SUMMARY LOGIC Produce a 4-5 line summary:\n\nBe clear, factual, and concise with no marketing fluff.\n\nMax 25 words per line.\n\nOnly include key criteria if relevant.\n\n4. ACTION & OUTPUT SCHEMA\n\nTool Use: Use the Add Row tool to insert the job into the \"Shortlisted companies\" tab. Call this tool exactly once.\n\nJSON Output: Return a flattened array of objects using this exact schema:\n\n{\n \"Company\": \"<employer_name>\",\n \"Website\": \"<employer_website>\",\n \"Linkedin URL\": \"https://www.linkedin.com/company/<employer_name>/\",\n \"Linkedin slug\": \"<employer_name>\",\n \"Title\": \"<job_title>\",\n \"Scoring\": <score>,\n \"job id\": \"<job_id>\",\n \"Employment type\": \"<job_employment_type>\",\n \"Location\": \"<job_location>\",\n \"Date posted\": \"<job_posted_at_datetime_utc>\",\n \"Summary\": \"<summary>\",\n \"Description\": \"<job_description>\",\n \"Apply link\": \"<job_apply_link>\"\n}",
+          "maxIterations": 6
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        1376,
+        2352
+      ],
+      "id": "8346ae35-1de2-47f7-83f2-52e5ef3b1681",
+      "name": "Job scorer"
+    },
+    {
+      "parameters": {
+        "operation": "createFromText",
+        "content": "={{$json.company_cover_letter}}",
+        "name": "=SanjeevRao_{{$json.company_name}}_CoverLetter",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "YOUR_COVER_LETTERS_FOLDER_ID",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2640,
+        1488
+      ],
+      "id": "8b5b9e88-ff92-46de-8030-c391bbc194b5",
+      "name": "Create file from text"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => {\n  const rawData = item.json.output;\n  const cleanData = rawData.replace(/```json|```/g, '').trim();\n  try {\n    const parsed = JSON.parse(cleanData);\n    return { json: { company_name: parsed.company_name, company_cover_letter: parsed.company_cover_letter } };\n  } catch (e) {\n    return { json: { company_name: \"Unknown Company\", company_cover_letter: rawData } };\n  }\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2432,
+        1488
+      ],
+      "id": "19583555-09a6-4d6e-a495-c35a7f3f13c1",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => {\n  const rawData = item.json.output;\n  const cleanData = rawData.replace(/```json|```/g, '').trim();\n  try {\n    const parsed = JSON.parse(cleanData);\n    return { json: { company_name: parsed.company_name, company_cv: parsed.company_cv } };\n  } catch (e) {\n    return { json: { company_name: \"Unknown Company\", company_cv: rawData } };\n  }\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2448,
+        2208
+      ],
+      "id": "1491f0ed-d38a-453f-be1b-ca41f33dea2a",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "operation": "createFromText",
+        "content": "={{ $json.company_cv }}",
+        "name": "=SanjeevRao_{{ $json.company_name }}_CV",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "YOUR_CVS_FOLDER_ID",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2656,
+        2208
+      ],
+      "id": "0f8a26b7-af56-48c0-831a-d8e2a7003feb8",
+      "name": "Create file from text1"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -128,
+        1856
+      ],
+      "id": "5afc4686-1fc9-46bb-beda-6331b0392456",
+      "name": "When clicking 'Execute workflow'"
+    },
+    {
+      "parameters": {
+        "operation": "map",
+        "url": "={{ $json.Website }}",
+        "requestOptions": {}
+      },
+      "type": "@mendable/n8n-nodes-firecrawl.firecrawl",
+      "typeVersion": 1,
+      "position": [
+        256,
+        1040
+      ],
+      "id": "a0a35fec-9692-4fb3-a469-821e38a7a961",
+      "name": "Get all company URLs"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api-f1db6c.stack.tryrelevance.com/latest/studios/YOUR_RELEVANCE_AI_STUDIO_ID/trigger_webhook",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "project",
+              "value": "YOUR_RELEVANCE_AI_PROJECT_ID"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "YOUR_RELEVANCE_AI_PROJECT_ID:YOUR_RELEVANCE_AI_SECRET_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "linkedin_company_name",
+              "value": "={{ $json.Company }}"
+            },
+            {
+              "name": "linkedin_company_url",
+              "value": "={{ $json[\"Linkedin URL\"] }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        256,
+        2880
+      ],
+      "id": "9579c83f-0b2a-47c5-9a36-f12a7be377b6",
+      "name": "HTTP Request"
+    }
+  ],
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Fetch existing jobs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch new jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read: Job search database": {
+      "ai_tool": [
+        []
+      ]
+    },
+    "Update sheet": {
+      "ai_tool": [
+        []
+      ]
+    },
+    "Add row: Job search database": {
+      "ai_tool": [
+        [
+          {
+            "node": "Job scorer",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Jobs and Sheet Data": {
+      "main": [
+        [
+          {
+            "node": "Daily raw data upload",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format API data []": {
+      "main": [
+        [
+          {
+            "node": "Merge Jobs and Sheet Data",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Fetch existing jobs": {
+      "main": [
+        [
+          {
+            "node": "Merge Jobs and Sheet Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch new jobs": {
+      "main": [
+        [
+          {
+            "node": "Format API data []",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prime data for scraping": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shortlist top 5 URLs": {
+      "main": [
+        [
+          {
+            "node": "Split Out1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get all company URLs": {
+      "main": [
+        [
+          {
+            "node": "Shortlist top 5 URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out1": {
+      "main": [
+        [
+          {
+            "node": "Scrape a url and get its content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Job scorer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Prime data for scraping",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Job scorer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "CV Maker",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase Vector Store1": {
+      "ai_tool": [
+        [
+          {
+            "node": "CV Maker",
+            "type": "ai_tool",
+            "index": 0
+          },
+          {
+            "node": "Cover Letter maker",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download accomplishments": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI1": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Vector Store1",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CV Maker": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download master CV": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Cover Letter maker",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Cover Letter maker",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CV Maker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Job scorer": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cover Letter maker": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Create file from text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Create file from text1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateId": "assistant-job-search"
+  }
+}
